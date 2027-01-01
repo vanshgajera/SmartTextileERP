@@ -1,0 +1,10 @@
+node_modules/
+.env
+backend/uploads/*
+!backend/uploads/.gitkeep
+frontend/dist/
+python-ai/__pycache__/
+python-ai/**/__pycache__/
+python-ai/.venv/
+*.log
+.DS_Store
