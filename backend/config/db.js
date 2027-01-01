@@ -7,7 +7,11 @@ const connectDB = async () => {
   if (mongoose.connection.readyState === 1) return mongoose.connection;
   if (cachedPromise) return cachedPromise;
 
-  const uri = process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/smart_textile_erp';
+  const uri = process.env.MONGO_URI;
+  if (!uri) {
+    throw new Error('MONGO_URI environment variable is required (MongoDB Atlas connection string).');
+  }
+
   // Work around Windows ISP DNS servers that block mongodb+srv:// SRV lookups
   if (process.platform === 'win32' && uri.startsWith('mongodb+srv://')) {
     try {
@@ -19,16 +23,16 @@ const connectDB = async () => {
 
   cachedPromise = mongoose
     .connect(uri, {
-      autoIndex: false, // keep serverless cold starts fast
+      autoIndex: false,
       serverSelectionTimeoutMS: 10000,
     })
     .then((conn) => {
-      console.log(`[MongoDB] Connected: ${conn.connection.host}/${conn.connection.name}`);
+      console.log(`[MongoDB Atlas] Connected: ${conn.connection.host}/${conn.connection.name}`);
       return conn;
     })
     .catch((err) => {
       cachedPromise = null;
-      console.error(`[MongoDB] Connection failed: ${err.message}`);
+      console.error(`[MongoDB Atlas] Connection failed: ${err.message}`);
       if (!process.env.VERCEL) process.exit(1);
       throw err;
     });
@@ -37,7 +41,7 @@ const connectDB = async () => {
 };
 
 mongoose.connection.on('disconnected', () => {
-  console.warn('[MongoDB] Disconnected from database');
+  console.warn('[MongoDB Atlas] Disconnected from database');
 });
 
 module.exports = connectDB;

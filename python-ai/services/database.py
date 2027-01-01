@@ -4,7 +4,7 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-MONGO_URI = os.getenv("MONGO_URI", "mongodb://127.0.0.1:27017/smart_textile_erp")
+MONGO_URI = os.getenv("MONGO_URI")
 DB_NAME = os.getenv("DB_NAME", "smart_textile_erp")
 
 _client = None
@@ -13,7 +13,9 @@ _client = None
 def get_client() -> MongoClient:
     global _client
     if _client is None:
-        _client = MongoClient(MONGO_URI, serverSelectionTimeoutMS=3000)
+        if not MONGO_URI:
+            raise RuntimeError("MONGO_URI environment variable is required (MongoDB Atlas connection string).")
+        _client = MongoClient(MONGO_URI, serverSelectionTimeoutMS=5000)
     return _client
 
 
