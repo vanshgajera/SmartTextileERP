@@ -7,7 +7,7 @@ const connectDB = async () => {
   if (mongoose.connection.readyState === 1) return mongoose.connection;
   if (cachedPromise) return cachedPromise;
 
-  const uri = process.env.MONGO_URI;
+  const uri = (process.env.MONGO_URI || '').trim();
   if (!uri) {
     throw new Error('MONGO_URI environment variable is required (MongoDB Atlas connection string).');
   }

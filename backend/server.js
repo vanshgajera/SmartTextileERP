@@ -11,6 +11,8 @@ const { getRedisClient } = require('./config/redis');
 const { notFound, errorHandler } = require('./middleware/errorHandler');
 
 const app = express();
+// Trust Vercel / Nginx reverse-proxy headers so express-rate-limit never throws ValidationError
+app.set('trust proxy', 1);
 
 app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
 app.use(
