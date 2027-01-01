@@ -5,6 +5,8 @@ let isReady = false;
 
 const getRedisClient = () => {
   if (client) return client;
+  // In Vercel serverless, skip background Redis loop when REDIS_URL is not configured
+  if (process.env.VERCEL && !process.env.REDIS_URL) return null;
   const redisUrl = process.env.REDIS_URL || 'redis://127.0.0.1:6379';
 
   client = new Redis(redisUrl, {

@@ -3,13 +3,18 @@ const path = require('path');
 const fs = require('fs');
 
 const ensureDir = (dir) => {
-  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+  try {
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+  } catch {
+    // Vercel serverless filesystem is read-only outside /tmp
+  }
 };
 
 const createStorage = (subdir) =>
   multer.diskStorage({
     destination: (req, file, cb) => {
-      const target = path.join(__dirname, '..', 'uploads', subdir);
+      const base = process.env.VERCEL ? path.join('/tmp', 'uploads') : path.join(__dirname, '..', 'uploads');
+      const target = path.join(base, subdir);
       ensureDir(target);
       cb(null, target);
     },
