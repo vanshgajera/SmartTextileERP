@@ -1,47 +1,54 @@
 const mongoose = require('mongoose');
 const dns = require('dns');
 
-let cachedPromise = null;
+let connectionPromise = null;
 
-const connectDB = async () => {
-  if (mongoose.connection.readyState === 1) return mongoose.connection;
-  if (cachedPromise) return cachedPromise;
+async function connectDB() {
+  if (mongoose.connection.readyState === 1) {
+    return mongoose.connection;
+  }
+
+  if (connectionPromise) {
+    return connectionPromise;
+  }
 
   const uri = (process.env.MONGO_URI || '').trim();
   if (!uri) {
-    throw new Error('MONGO_URI environment variable is required (MongoDB Atlas connection string).');
+    throw new Error('MONGO_URI is missing in environment variables');
   }
 
-  // Work around Windows ISP DNS servers that block mongodb+srv:// SRV lookups
+  // Some Windows networks fail SRV lookups for Atlas links
   if (process.platform === 'win32' && uri.startsWith('mongodb+srv://')) {
     try {
       dns.setServers(['8.8.8.8', '1.1.1.1']);
-    } catch {
-      // ignore if restricted
+    } catch (err) {
+      // keep default dns if blocked
     }
   }
 
-  cachedPromise = mongoose
+  connectionPromise = mongoose
     .connect(uri, {
       autoIndex: false,
       serverSelectionTimeoutMS: 10000,
     })
     .then((conn) => {
-      console.log(`[MongoDB Atlas] Connected: ${conn.connection.host}/${conn.connection.name}`);
+      console.log(`MongoDB connected: ${conn.connection.host}/${conn.connection.name}`);
       return conn;
     })
     .catch((err) => {
-      cachedPromise = null;
-      console.error(`[MongoDB Atlas] Connection failed: ${err.message}`);
-      if (!process.env.VERCEL) process.exit(1);
+      connectionPromise = null;
+      console.error('MongoDB connection error:', err.message);
+      if (!process.env.VERCEL) {
+        process.exit(1);
+      }
       throw err;
     });
 
-  return cachedPromise;
-};
+  return connectionPromise;
+}
 
 mongoose.connection.on('disconnected', () => {
-  console.warn('[MongoDB Atlas] Disconnected from database');
+  console.log('MongoDB disconnected');
 });
 
 module.exports = connectDB;

@@ -1,9 +1,7 @@
 import axios from 'axios';
 
-const API_BASE = import.meta.env.VITE_API_URL || '/api';
-
 const api = axios.create({
-  baseURL: API_BASE,
+  baseURL: import.meta.env.VITE_API_URL || '/api',
   timeout: 20000,
   headers: { 'Content-Type': 'application/json' },
 });
@@ -17,9 +15,10 @@ api.interceptors.request.use((config) => {
 });
 
 api.interceptors.response.use(
-  (response) => response,
+  (res) => res,
   (error) => {
-    if (error.response?.status === 401 && !error.config.url?.includes('/auth/login')) {
+    const isLogin = error.config?.url?.includes('/auth/login');
+    if (error.response?.status === 401 && !isLogin) {
       localStorage.removeItem('erp_token');
       localStorage.removeItem('erp_refresh_token');
       localStorage.removeItem('erp_user');
@@ -31,11 +30,11 @@ api.interceptors.response.use(
   }
 );
 
-export const assetUrl = (path) => {
-  if (!path) return '';
-  if (path.startsWith('http')) return path;
+export function assetUrl(filePath) {
+  if (!filePath) return '';
+  if (filePath.startsWith('http')) return filePath;
   const base = import.meta.env.VITE_ASSET_URL || '';
-  return `${base}${path}`;
-};
+  return `${base}${filePath}`;
+}
 
 export default api;

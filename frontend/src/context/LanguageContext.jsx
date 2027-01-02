@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useCallback, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import en from '../i18n/en';
 import hi from '../i18n/hi';
 import gu from '../i18n/gu';
@@ -13,7 +13,11 @@ export const LANGUAGES = [
 
 const LanguageContext = createContext(null);
 
-export const LanguageProvider = ({ children }) => {
+function lookup(dict, path) {
+  return path.split('.').reduce((acc, key) => (acc && key in acc ? acc[key] : undefined), dict);
+}
+
+export function LanguageProvider({ children }) {
   const [lang, setLangState] = useState(() => localStorage.getItem('erp_lang') || 'en');
 
   useEffect(() => {
@@ -27,23 +31,10 @@ export const LanguageProvider = ({ children }) => {
 
   const t = useCallback(
     (path, fallback) => {
-      const keys = path.split('.');
-      let cur = DICTS[lang];
-      for (const k of keys) {
-        if (cur && Object.prototype.hasOwnProperty.call(cur, k)) cur = cur[k];
-        else {
-          cur = undefined;
-          break;
-        }
-      }
-      if (typeof cur === 'string') return cur;
-      // Fallback to English dictionary
-      let enCur = DICTS.en;
-      for (const k of keys) {
-        if (enCur && Object.prototype.hasOwnProperty.call(enCur, k)) enCur = enCur[k];
-        else return fallback || path;
-      }
-      return typeof enCur === 'string' ? enCur : fallback || path;
+      const value = lookup(DICTS[lang], path);
+      if (typeof value === 'string') return value;
+      const enValue = lookup(DICTS.en, path);
+      return typeof enValue === 'string' ? enValue : fallback || path;
     },
     [lang]
   );
@@ -53,6 +44,6 @@ export const LanguageProvider = ({ children }) => {
       {children}
     </LanguageContext.Provider>
   );
-};
+}
 
 export const useLang = () => useContext(LanguageContext);

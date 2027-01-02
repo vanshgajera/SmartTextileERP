@@ -1,81 +1,91 @@
 const Redis = require('ioredis');
 
 let client = null;
-let isReady = false;
+let ready = false;
 
-const getRedisClient = () => {
+function getRedisClient() {
   if (client) return client;
-  // In Vercel serverless, skip background Redis loop when REDIS_URL is not configured
-  if (process.env.VERCEL && !process.env.REDIS_URL) return null;
-  const redisUrl = process.env.REDIS_URL || 'redis://127.0.0.1:6379';
 
-  client = new Redis(redisUrl, {
+  // Skip Redis on Vercel when no REDIS_URL is set
+  if (process.env.VERCEL && !process.env.REDIS_URL) {
+    return null;
+  }
+
+  const url = process.env.REDIS_URL || 'redis://127.0.0.1:6379';
+
+  client = new Redis(url, {
     maxRetriesPerRequest: 1,
     enableOfflineQueue: false,
     lazyConnect: true,
-    retryStrategy: (times) => {
-      // Gently retry in background without flooding logs during local dev without Redis
+    retryStrategy(times) {
       if (times > 3) return null;
-      return Math.min(times * 1000, 3000);
+      return times * 1000;
     },
   });
 
   client.on('ready', () => {
-    isReady = true;
-    console.log('[Redis] Connected & ready');
+    ready = true;
+    console.log('Redis connected');
   });
 
   client.on('end', () => {
-    isReady = false;
+    ready = false;
   });
 
   client.on('error', () => {
-    isReady = false;
-    // Suppress noisy ECONNREFUSED spam when running locally without Redis container
+    ready = false;
   });
 
   client.connect().catch(() => {
-    isReady = false;
-    console.log('[Redis] Offline — running gracefully without cache');
+    ready = false;
+    console.log('Redis not running, continuing without cache');
   });
 
   return client;
-};
+}
 
-const getCache = async (key) => {
-  if (!isReady || !client) return null;
+async function getCache(key) {
+  if (!ready || !client) return null;
   try {
-    const raw = await client.get(key);
-    return raw ? JSON.parse(raw) : null;
-  } catch {
+    const data = await client.get(key);
+    return data ? JSON.parse(data) : null;
+  } catch (err) {
     return null;
   }
-};
+}
 
-const setCache = async (key, value, ttlSeconds = 60) => {
-  if (!isReady || !client) return false;
+async function setCache(key, value, ttl = 60) {
+  if (!ready || !client) return false;
   try {
-    await client.set(key, JSON.stringify(value), 'EX', ttlSeconds);
+    await client.set(key, JSON.stringify(value), 'EX', ttl);
     return true;
-  } catch {
+  } catch (err) {
     return false;
   }
-};
+}
 
-const deleteCachePattern = async (pattern) => {
-  if (!isReady || !client) return 0;
+async function deleteCachePattern(pattern) {
+  if (!ready || !client) return 0;
   try {
     const keys = await client.keys(pattern);
-    if (keys.length) return await client.del(keys);
-    return 0;
-  } catch {
+    if (keys.length === 0) return 0;
+    return await client.del(keys);
+  } catch (err) {
     return 0;
   }
+}
+
+function getRedisStatus() {
+  return {
+    connected: ready,
+    url: process.env.REDIS_URL ? 'configured' : 'redis://127.0.0.1:6379',
+  };
+}
+
+module.exports = {
+  getRedisClient,
+  getCache,
+  setCache,
+  deleteCachePattern,
+  getRedisStatus,
 };
-
-const getRedisStatus = () => ({
-  connected: isReady,
-  url: process.env.REDIS_URL ? 'configured' : 'redis://127.0.0.1:6379',
-});
-
-module.exports = { getRedisClient, getCache, setCache, deleteCachePattern, getRedisStatus };

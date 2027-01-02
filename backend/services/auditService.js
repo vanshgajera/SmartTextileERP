@@ -1,6 +1,6 @@
 const AuditLog = require('../models/AuditLog');
 
-const logAudit = async ({ req, user = null, action, module: moduleName, recordId = '', description = '', changes = null }) => {
+async function logAudit({ req, user = null, action, module: moduleName, recordId = '', description = '', changes = null }) {
   try {
     const actor = user || (req && req.user) || null;
     await AuditLog.create({
@@ -16,8 +16,8 @@ const logAudit = async ({ req, user = null, action, module: moduleName, recordId
       ipAddress: req ? req.headers['x-forwarded-for'] || req.socket?.remoteAddress || '' : '',
     });
   } catch (err) {
-    console.warn('[AuditLog] Failed to record log:', err.message);
+    console.warn('Audit log failed:', err.message);
   }
-};
+}
 
 module.exports = { logAudit };
